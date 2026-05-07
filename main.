@@ -1,0 +1,96 @@
+#include <LiquidCrystal_I2C_Hangul.h>
+
+
+
+
+
+
+
+// LCD pin connections: RS, EN, D4, D5, D6, D7
+// Connect your LCD pins to these Arduino pins:
+//   VSS → GND
+//   VDD → 5V
+//   V0  → middle pin of 10kΩ potentiometer (for contrast)
+//   RS  → D12
+//   RW  → GND
+//   EN  → D11
+//   D4  → D5
+//   D5  → D4
+//   D6  → D3
+//   D7  → D2
+//   A   → 5V (backlight +)
+//   K   → GND (backlight -)
+
+LiquidCrystal lcd(12, 11, 5, 4, 3, 2);
+
+#define MQ3_PIN      A0
+#define RELAY_PIN    7
+#define BUZZER_PIN   8
+
+#define ALCOHOL_HIGH  720
+#define ALCOHOL_LOW   680
+#define WARMUP_MS     30000UL
+
+bool alcoholDetected = false;
+
+void setup() {
+    Serial.begin(9600);
+
+    pinMode(RELAY_PIN,  OUTPUT);
+    pinMode(BUZZER_PIN, OUTPUT);
+
+    digitalWrite(RELAY_PIN,  HIGH); // Motor ON initially
+    digitalWrite(BUZZER_PIN, LOW);  // Buzzer OFF initially
+
+    lcd.begin(16, 2);  // 16 columns, 2 rows
+
+    // Warm-up countdown
+    unsigned long start = millis();
+    while (millis() - start < WARMUP_MS) {
+        int remaining = (WARMUP_MS - (millis() - start)) / 1000;
+        lcd.setCursor(0, 0);
+        lcd.print("Warming up...   ");
+        lcd.setCursor(0, 1);
+        lcd.print("Ready in ");
+        lcd.print(remaining);
+        lcd.print("s  ");
+        delay(500);
+    }
+
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print(" Alcohol Test   ");
+    delay(1500);
+}
+
+void loop() {
+    int level = analogRead(MQ3_PIN);
+    Serial.println(level);
+
+    // Hysteresis to prevent relay chatter
+    if (!alcoholDetected && level > ALCOHOL_HIGH) {
+        alcoholDetected = true;
+    } else if (alcoholDetected && level < ALCOHOL_LOW) {
+        alcoholDetected = false;
+    }
+
+    lcd.clear();
+    lcd.setCursor(0, 0);
+
+    if (alcoholDetected) {
+        lcd.print("Alcohol Detected");
+        lcd.setCursor(0, 1);
+        lcd.print("Vehicle Stopped!");
+        digitalWrite(RELAY_PIN,  LOW);
+        digitalWrite(BUZZER_PIN, HIGH);
+    } else {
+        lcd.print("No Alcohol      ");
+        lcd.setCursor(0, 1);
+        lcd.print("Safe Driving!   ");
+        digitalWrite(RELAY_PIN,  HIGH);
+        digitalWrite(BUZZER_PIN, LOW);
+    }
+
+    delay(1000);
+}
+
